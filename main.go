@@ -157,11 +157,21 @@ func startConsoleReader(log *slog.Logger, srv *server.Server, startedAt time.Tim
 func printStartupBanner() {
 	fmt.Println()
 	art := []string{
-		` ____  __  __    _    __  __`,
-		`|  _ \|  \/  |  / \   \ \/ /`,
-		`| | | | |\/| | / _ \   \  / `,
-		`| |_| | |  | |/ ___ \  /  \ `,
-		`|____/|_|  |_/_/   \_\/_/\_\ `,
+		" _____                               __ _",
+		"|  __ \\                             / _| |",
+		"| |  | |_ __ __ _  __ _  ___  _ __ | |_| |_   _",
+		"| |  | | '__/ _` |/ _` |/ _ \\| '_ \\|  _| | | | |",
+		"| |__| | | | (_| | (_| | (_) | | | | | | | |_| |",
+		"|_____/|_|  \\__,_|\\__, |\\___/|_| |_|_| |_|\\__, |",
+		"                   __/ |                   __/ |",
+		"                  |___/                   |___/",
+		"",
+		" __  __          __   __",
+		"|  \\/  |   /\\    \\ \\ / /",
+		"| \\  / |  /  \\    \\ V /",
+		"| |\\/| | / /\\ \\    > <",
+		"| |  | |/ ____ \\  / . \\",
+		"|_|  |_/_/    \\_\\/_/ \\_\\",
 	}
 	for _, line := range art {
 		fmt.Printf("%s%s%s\n", cLime, line, cReset)
@@ -170,6 +180,7 @@ func printStartupBanner() {
 	fmt.Printf("  %ssupported%s Bedrock %s   %sby TrueTemm%s\n", cLime, cReset, bedrockRange, cGray, cReset)
 	fmt.Println()
 }
+
 
 func printHelp() {
 	fmt.Printf("%s%s Dragonfly MAX console %s\n", cBold, cLime, cReset)
