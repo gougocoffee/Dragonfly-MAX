@@ -14,7 +14,7 @@
 
 @author TrueTemm
 @link   https://github.com/TrueTemm
-TM-Dragonfly Project
+Dragonfly MAX Project
 */
 
 package main
@@ -57,7 +57,7 @@ func main() {
 		debug.SetMemoryLimit(1 << 30)
 	}
 
-	log.Info(cBold+cLime+"TM-Dragonfly"+cReset+" starting…", "build", buildStamp())
+	log.Info(cBold+cLime+"Dragonfly MAX"+cReset+" starting…", "build", buildStamp())
 	chat.Global.Subscribe(chat.StdoutSubscriber{})
 	uc, conf, err := readConfig(log)
 	if err != nil {
@@ -156,13 +156,13 @@ func startConsoleReader(log *slog.Logger, srv *server.Server, startedAt time.Tim
 
 func printStartupBanner() {
 	fmt.Println()
-	fmt.Printf("  %s%sTM-Dragonfly%s  multiversion Bedrock server\n", cBold, cLime, cReset)
+	fmt.Printf("  %s%sDragonfly MAX%s  multiversion Bedrock server\n", cBold, cLime, cReset)
 	fmt.Printf("  %ssupported%s Bedrock %s   %sby TrueTemm%s\n", cLime, cReset, bedrockRange, cGray, cReset)
 	fmt.Println()
 }
 
 func printHelp() {
-	fmt.Printf("%s%s TM-Dragonfly console %s\n", cBold, cLime, cReset)
+	fmt.Printf("%s%s Dragonfly MAX console %s\n", cBold, cLime, cReset)
 	for _, c := range [][2]string{
 		{"help", "show this list"},
 		{"list", "online players and their versions"},
@@ -182,7 +182,7 @@ func printHelp() {
 }
 
 func printAbout() {
-	fmt.Printf("%s%sTM-Dragonfly%s — multiversion Bedrock server by %sTrueTemm%s\n", cBold, cLime, cReset, cGray, cReset)
+	fmt.Printf("%s%sDragonfly MAX%s — multiversion Bedrock server by %sTrueTemm%s\n", cBold, cLime, cReset, cGray, cReset)
 	fmt.Printf("  Bedrock %s on a single listener\n", bedrockRange)
 	printVersion()
 }
@@ -245,7 +245,7 @@ func printList(srv *server.Server) {
 }
 
 func printVersion() {
-	fmt.Printf("%s%sTM-Dragonfly%s  build %s\n", cBold, cLime, cReset, buildStamp())
+	fmt.Printf("%s%sDragonfly MAX%s  build %s\n", cBold, cLime, cReset, buildStamp())
 	fmt.Printf("  multiversion: Bedrock %s%s%s (native protocol %d)\n", cLime, bedrockRange, cReset, protocol.CurrentProtocol)
 }
 

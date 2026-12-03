@@ -14,7 +14,7 @@
 
 @author TrueTemm
 @link   https://github.com/TrueTemm
-TM-Dragonfly Project
+Dragonfly MAX Project
 */
 
 package main

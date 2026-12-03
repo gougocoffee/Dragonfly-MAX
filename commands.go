@@ -46,7 +46,7 @@ func allowOperator(src cmd.Source) bool {
 type aboutCmd struct{}
 
 func (aboutCmd) Run(_ cmd.Source, out *cmd.Output, _ *world.Tx) {
-	out.Printf("§aTM-Dragonfly§r by TrueTemm — multiversion Bedrock %s", bedrockRange)
+	out.Printf("§aDragonfly MAX§r by TrueTemm — multiversion Bedrock %s", bedrockRange)
 	out.Printf("Build %s", buildStamp())
 }
 

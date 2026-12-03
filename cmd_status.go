@@ -14,7 +14,7 @@
 
 @author TrueTemm
 @link   https://github.com/TrueTemm
-TM-Dragonfly Project
+Dragonfly MAX Project
 */
 
 package main
@@ -76,7 +76,7 @@ func printStatus(srv *server.Server, startedAt time.Time) {
 	}
 	var b strings.Builder
 	w := func(format string, args ...any) { fmt.Fprintf(&b, format+"\n", args...) }
-	w("%s%s---- TM-Dragonfly status ----%s", cBold, cGold, cReset)
+	w("%s%s---- Dragonfly MAX status ----%s", cBold, cGold, cReset)
 	w("%sUptime:%s     %s", cCyan, cReset, time.Since(startedAt).Round(time.Second))
 	w("%sTPS:%s        %s (1s)  %s (5s)  %s (1m)", cCyan, cReset, tps(st.TPS1s), tps(st.TPS5s), tps(st.TPS1m))
 	w("%sLoad:%s       %s (1s)  %s (5s)  %s (1m)   tick avg %s, max %s (1m)", cCyan, cReset,

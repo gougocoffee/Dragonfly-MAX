@@ -14,7 +14,7 @@
 
 @author TrueTemm
 @link   https://github.com/TrueTemm
-TM-Dragonfly Project
+Dragonfly MAX Project
 */
 
 package server
@@ -108,7 +108,7 @@ func (srv *Server) Listen() {
 		panic("start server: already started")
 	}
 
-	srv.conf.Log.Info("TM-Dragonfly server started.", "mc-version", protocol.CurrentVersion)
+	srv.conf.Log.Info("Dragonfly MAX server started.", "mc-version", protocol.CurrentVersion)
 	srv.startListening()
 	go srv.wait()
 }
