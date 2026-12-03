@@ -1,20 +1,10 @@
 /*
  _____               _____
 |_   _| __ _   _  __|_   _|__ _ __ ___  _ __ ___
-  | || '__| | | |/ _ \| |/ _ \ '_ ` _ \| '_ ` _ \
-  | || |  | |_| |  __/| |  __/ | | | | | | | | | |
-  |_||_|   \__,_|\___||_|\___|_| |_| |_|_| |_| |_|
-
- _____ __  __       ____                               __ _
-|_   _|  \/  |     |  _ \ _ __ __ _  __ _  ___  _ __  / _| |_   _
-  | | | |\/| |_____| | | | '__/ _` |/ _` |/ _ \| '_ \| |_| | | | |
-  | | | |  | |_____| |_| | | | (_| | (_| | (_) | | | |  _| | |_| |
-  |_| |_|  |_|     |____/|_|  \__,_|\__, |\___/|_| |_|_| |_|\__, |
-                                    |___/                   |___/
-
-@author TrueTemm
-@link   https://github.com/TrueTemm
-TM-Dragonfly Project
+  | || '__| | | | |/ _ \| |/ _ \ '_ ` _ \| '_ ` _ \| | | | | | | | | | | | | | |
+  | || | | | |_| |  __/| | | | '__/ _` | | | | | | | | | | | | | | | | | | |
+  |_||_|   \__,_|\__, |_| |_| |_| | (_| | (_) | | | | | | | | | | | | | | | |
+                    |___/
 */
 
 package main
@@ -27,24 +17,30 @@ import (
 	"github.com/df-mc/dragonfly/server"
 	"github.com/df-mc/dragonfly/server/cmd"
 	"github.com/df-mc/dragonfly/server/item"
+	"github.com/df-mc/dragonfly/server/permission"
 	"github.com/df-mc/dragonfly/server/player"
 	"github.com/df-mc/dragonfly/server/world"
 )
 
-func registerCommands(srv *server.Server, o *ops) {
+func registerCommands(srv *server.Server) {
 	cmd.Register(cmd.New("about", "core version and info", nil, aboutCmd{}))
-	cmd.Register(cmd.New("weather", "clear, rain or thunder", nil, weatherCmd{o: o}))
-	cmd.Register(cmd.New("time", "set the time of day", nil, timeCmd{o: o}))
-	cmd.Register(cmd.New("gamemode", "change a game mode", []string{"gm"}, gmCmd{o: o, srv: srv}))
-	cmd.Register(cmd.New("tp", "teleport to a player", nil, tpCmd{o: o, srv: srv}))
-	cmd.Register(cmd.New("give", "give an item to a player", nil, giveCmd{o: o, srv: srv}))
-	cmd.Register(cmd.New("op", "grant operator", nil, opCmd{o: o, srv: srv}))
-	cmd.Register(cmd.New("deop", "revoke operator", nil, deopCmd{o: o}))
+	cmd.Register(cmd.New("weather", "clear, rain or thunder", nil, weatherCmd{srv: srv}))
+	cmd.Register(cmd.New("time", "set the time of day", nil, timeCmd{srv: srv}))
+	cmd.Register(cmd.New("gamemode", "change a game mode", []string{"gm"}, gmCmd{srv: srv}))
+	cmd.Register(cmd.New("tp", "teleport to a player", nil, tpCmd{srv: srv}))
+	cmd.Register(cmd.New("give", "give an item to a player", nil, giveCmd{srv: srv}))
+	cmd.Register(cmd.New("op", "grant operator", nil, opCmd{srv: srv}))
+	cmd.Register(cmd.New("deop", "revoke operator", nil, deopCmd{srv: srv}))
+	cmd.Register(cmd.New("permission", "view or set a player role", []string{"perm", "setperm"},
+		permissionListCmd{srv: srv}, permissionSetCmd{srv: srv}))
+	cmd.Register(cmd.New("ability", "toggle a custom-role ability", []string{"abilities"}, abilityCmd{srv: srv}))
 }
 
-func opOnly(o *ops, src cmd.Source) bool {
+// allowOperator returns true for the console, and for players with the
+// operator commands ability.
+func allowOperator(src cmd.Source) bool {
 	p, ok := src.(*player.Player)
-	return !ok || o.is(p.Name()) // console always, else an operator
+	return !ok || p.IsOp()
 }
 
 type aboutCmd struct{}
@@ -55,11 +51,11 @@ func (aboutCmd) Run(_ cmd.Source, out *cmd.Output, _ *world.Tx) {
 }
 
 type weatherCmd struct {
-	o    *ops
+	srv  *server.Server
 	Type string `cmd:"type"`
 }
 
-func (c weatherCmd) Allow(src cmd.Source) bool { return opOnly(c.o, src) }
+func (c weatherCmd) Allow(src cmd.Source) bool { return allowOperator(src) }
 
 func (c weatherCmd) Run(_ cmd.Source, out *cmd.Output, tx *world.Tx) {
 	w := tx.World()
@@ -79,11 +75,11 @@ func (c weatherCmd) Run(_ cmd.Source, out *cmd.Output, tx *world.Tx) {
 }
 
 type timeCmd struct {
-	o   *ops
-	Set string `cmd:"ticks"`
+	srv  *server.Server
+	Set  string `cmd:"ticks"`
 }
 
-func (c timeCmd) Allow(src cmd.Source) bool { return opOnly(c.o, src) }
+func (c timeCmd) Allow(src cmd.Source) bool { return allowOperator(src) }
 
 func (c timeCmd) Run(_ cmd.Source, out *cmd.Output, tx *world.Tx) {
 	t, ok := parseTicks(strings.TrimPrefix(c.Set, "set "))
@@ -96,13 +92,12 @@ func (c timeCmd) Run(_ cmd.Source, out *cmd.Output, tx *world.Tx) {
 }
 
 type gmCmd struct {
-	o      *ops
 	srv    *server.Server
 	Mode   string               `cmd:"mode"`
 	Target cmd.Optional[string] `cmd:"player"`
 }
 
-func (c gmCmd) Allow(src cmd.Source) bool { return opOnly(c.o, src) }
+func (c gmCmd) Allow(src cmd.Source) bool { return allowOperator(src) }
 
 func (c gmCmd) Run(src cmd.Source, out *cmd.Output, tx *world.Tx) {
 	mode, ok := gameModeByName(c.Mode)
@@ -131,12 +126,11 @@ func (c gmCmd) Run(src cmd.Source, out *cmd.Output, tx *world.Tx) {
 }
 
 type tpCmd struct {
-	o      *ops
 	srv    *server.Server
 	Target string `cmd:"player"`
 }
 
-func (c tpCmd) Allow(src cmd.Source) bool { return opOnly(c.o, src) }
+func (c tpCmd) Allow(src cmd.Source) bool { return allowOperator(src) }
 
 func (c tpCmd) Run(src cmd.Source, out *cmd.Output, tx *world.Tx) {
 	p, ok := src.(*player.Player)
@@ -155,41 +149,156 @@ func (c tpCmd) Run(src cmd.Source, out *cmd.Output, tx *world.Tx) {
 }
 
 type opCmd struct {
-	o      *ops
 	srv    *server.Server
-	Target string `cmd:"nick"`
+	Target string `cmd:"player"`
 }
 
-func (c opCmd) Allow(src cmd.Source) bool { return opOnly(c.o, src) }
+func (c opCmd) Allow(src cmd.Source) bool { return allowOperator(src) }
 
-func (c opCmd) Run(_ cmd.Source, out *cmd.Output, tx *world.Tx) {
-	display := grantOp(c.srv, c.o, tx, c.Target)
-	out.Printf("%s is now an operator", display)
-}
-
-func grantOp(srv *server.Server, o *ops, tx *world.Tx, name string) string {
-	display := name
-	for p := range srv.Players(tx) {
-		if strings.EqualFold(p.Name(), name) {
-			display = p.Name() // real nick, right case
-			p.Message("§aYou have been granted operator rights.")
-			break
-		}
+func (c opCmd) Run(src cmd.Source, out *cmd.Output, tx *world.Tx) {
+	name := strings.TrimSpace(c.Target)
+	if name == "" {
+		out.Error("用法: /op <玩家名>")
+		return
 	}
-	o.add(display)
-	return display
+	if err := c.srv.SetPermission(name, permission.NewRole(permission.LevelOperator)); err != nil {
+		out.Errorf("保存权限失败: %v", err)
+		return
+	}
+	c.notifyOnline(tx, name, "§aYou have been granted operator rights.")
+	out.Printf("已将 %v 设为操作员", name)
 }
 
 type deopCmd struct {
-	o      *ops
-	Target string `cmd:"nick"`
+	srv    *server.Server
+	Target string `cmd:"player"`
 }
 
-func (c deopCmd) Allow(src cmd.Source) bool { return opOnly(c.o, src) }
+func (c deopCmd) Allow(src cmd.Source) bool { return allowOperator(src) }
 
-func (c deopCmd) Run(_ cmd.Source, out *cmd.Output, _ *world.Tx) {
-	c.o.remove(c.Target)
-	out.Printf("%s is no longer an operator", c.Target)
+func (c deopCmd) Run(_ cmd.Source, out *cmd.Output, tx *world.Tx) {
+	name := strings.TrimSpace(c.Target)
+	if name == "" {
+		out.Error("用法: /deop <玩家名>")
+		return
+	}
+	if err := c.srv.SetPermission(name, permission.NewRole(permission.LevelMember)); err != nil {
+		out.Errorf("保存权限失败: %v", err)
+		return
+	}
+	out.Printf("已将 %v 设为成员", name)
+}
+
+type permissionListCmd struct {
+	srv *server.Server
+}
+
+func (c permissionListCmd) Allow(src cmd.Source) bool { return allowOperator(src) }
+
+func (c permissionListCmd) Run(_ cmd.Source, out *cmd.Output, _ *world.Tx) {
+	store := c.srv.Permissions()
+	roles := store.Snapshot()
+	names := make([]string, 0, len(roles))
+	for name := range roles {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	out.Printf("默认角色: %v（权限文件 %v）", store.Default().Level.Name(), store.Path())
+	if len(names) == 0 {
+		out.Printf("还没有单独设置过玩家角色")
+		return
+	}
+	for _, name := range names {
+		role := roles[name]
+		line := name + ": " + role.Level.Name()
+		if role.Level == permission.LevelCustom {
+			line += " [" + strings.Join(role.Abilities().Names(), ",") + "]"
+		}
+		out.Printf("%v", line)
+	}
+}
+
+type permissionSetCmd struct {
+	srv    *server.Server
+	Target string `cmd:"player"`
+	Level  string `cmd:"level"`
+}
+
+func (c permissionSetCmd) Allow(src cmd.Source) bool { return allowOperator(src) }
+
+func (c permissionSetCmd) Run(_ cmd.Source, out *cmd.Output, tx *world.Tx) {
+	name := strings.TrimSpace(c.Target)
+	level, ok := permission.ParseLevel(c.Level)
+	if name == "" || !ok {
+		out.Error("用法: /permission <玩家名> <visitor|member|operator|custom>")
+		return
+	}
+	role := permission.NewRole(level)
+	if level == permission.LevelCustom {
+		if current := c.srv.Permissions().Role(name); current.Level == permission.LevelCustom {
+			role.Custom = current.Custom
+		}
+	}
+	if err := c.srv.SetPermission(name, role); err != nil {
+		out.Errorf("保存权限失败: %v", err)
+		return
+	}
+	out.Printf("已将 %v 设为%v", name, level.Name())
+}
+
+type abilityCmd struct {
+	srv     *server.Server
+	Target  string `cmd:"player"`
+	Ability string `cmd:"ability"`
+	State   string `cmd:"state"`
+}
+
+func (c abilityCmd) Allow(src cmd.Source) bool { return allowOperator(src) }
+
+func (c abilityCmd) Run(_ cmd.Source, out *cmd.Output, _ *world.Tx) {
+	name := strings.TrimSpace(c.Target)
+	ability, ok := permission.ParseAbility(c.Ability)
+	state, stateOK := parseOnOff(c.State)
+	if name == "" || !ok || !stateOK {
+		out.Error("用法: /ability <玩家名> <build|mine|doors|containers|attackplayers|attackmobs|op|invisible|teleport> <on|off>")
+		return
+	}
+	role := c.srv.Permissions().Role(name)
+	abilities := role.Abilities()
+	if state {
+		abilities |= ability
+	} else {
+		abilities &^= ability
+	}
+	role = permission.Role{Level: permission.LevelCustom, Custom: abilities}
+	if err := c.srv.SetPermission(name, role); err != nil {
+		out.Errorf("保存权限失败: %v", err)
+		return
+	}
+	stateName := "关闭"
+	if state {
+		stateName = "开启"
+	}
+	out.Printf("已为 %v %v能力「%v」，当前角色: 自定义", name, stateName, c.Ability)
+}
+
+func parseOnOff(s string) (bool, bool) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "on", "true", "yes", "1", "开", "开启", "启用":
+		return true, true
+	case "off", "false", "no", "0", "关", "关闭", "禁用":
+		return false, true
+	}
+	return false, false
+}
+
+func (c opCmd) notifyOnline(tx *world.Tx, name, msg string) {
+	for other := range c.srv.Players(tx) {
+		if strings.EqualFold(other.Name(), name) {
+			other.Message(msg)
+			return
+		}
+	}
 }
 
 type itemName string
@@ -197,7 +306,7 @@ type itemName string
 func (itemName) Type() string                { return "item" }
 func (itemName) Options(cmd.Source) []string { return itemOptions }
 
-var itemOptions = loadItemOptions() // every registered item, for tab-complete
+var itemOptions = loadItemOptions()
 
 func loadItemOptions() []string {
 	seen := map[string]bool{}
@@ -215,14 +324,13 @@ func loadItemOptions() []string {
 }
 
 type giveCmd struct {
-	o      *ops
 	srv    *server.Server
 	Item   itemName             `cmd:"item"`
 	Count  cmd.Optional[int]    `cmd:"count"`
 	Target cmd.Optional[string] `cmd:"player"`
 }
 
-func (c giveCmd) Allow(src cmd.Source) bool { return opOnly(c.o, src) }
+func (c giveCmd) Allow(src cmd.Source) bool { return allowOperator(src) }
 
 func (c giveCmd) Run(src cmd.Source, out *cmd.Output, tx *world.Tx) {
 	name := strings.ToLower(strings.TrimPrefix(string(c.Item), "minecraft:"))

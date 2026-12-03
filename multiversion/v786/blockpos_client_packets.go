@@ -47,6 +47,12 @@ type ContainerOpen struct {
 	ContainerType           byte
 	ContainerPosition       protocol.BlockPos
 	ContainerEntityUniqueID int64
+
+	// NetEase-only trailing fields (国服 ≥1.21.130).
+	NetEaseIgnoreBlock        bool
+	NetEaseScreenName         string
+	NetEaseCustomDescription  string
+	NetEaseClosedDropItem     bool
 }
 
 func (*ContainerOpen) ID() uint32 { return IDContainerOpen }
@@ -55,6 +61,13 @@ func (pk *ContainerOpen) Marshal(io protocol.IO) {
 	io.Uint8(&pk.ContainerType)
 	UBlockPos786(io, &pk.ContainerPosition)
 	io.Varint64(&pk.ContainerEntityUniqueID)
+	if NetEaseOf(io) {
+		// NetEase ≥1.21.130 trailing block (see Nukkit-MOT ContainerOpenPacket).
+		io.Bool(&pk.NetEaseIgnoreBlock)
+		io.String(&pk.NetEaseScreenName)
+		io.String(&pk.NetEaseCustomDescription)
+		io.Bool(&pk.NetEaseClosedDropItem)
+	}
 }
 func toLatestContainerOpen(pk *ContainerOpen) *packet.ContainerOpen {
 	return &packet.ContainerOpen{

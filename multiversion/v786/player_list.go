@@ -40,6 +40,14 @@ type PlayerListEntry786 struct {
 	Teacher        bool
 	Host           bool
 	SubClient      bool
+
+	// NetEase-only trailing fields (国服 ≥1.20.60), appended after the trusted
+	// bool loop for ADD entries. Defaults mirror Nukkit-MOT: false / empty / 0.
+	NetEaseVipName    bool
+	NetEaseTagName    bool
+	NetEaseBloom      []byte
+	NetEaseGrowth     int32
+	NetEaseHideScreen bool
 }
 
 func (x *PlayerListEntry786) Marshal(io protocol.IO) {
@@ -78,6 +86,24 @@ func (pk *PlayerList) Marshal(io protocol.IO) {
 	if pk.ActionType == PlayerListActionAdd {
 		for i := 0; i < len(pk.Entries); i++ {
 			io.Bool(&pk.Entries[i].Skin.Trusted)
+		}
+	}
+	if NetEaseOf(io) && pk.ActionType == PlayerListActionAdd {
+		// NetEase ≥1.20.60 interleaved trailing rounds (see Nukkit-MOT PlayerListPacket).
+		for i := range pk.Entries {
+			io.Bool(&pk.Entries[i].NetEaseVipName) // vipFormatNameData
+		}
+		for i := range pk.Entries {
+			io.Bool(&pk.Entries[i].NetEaseTagName) // nameTagNameData
+		}
+		for i := range pk.Entries {
+			io.ByteSlice(&pk.Entries[i].NetEaseBloom) // skin bloom byte array
+		}
+		for i := range pk.Entries {
+			io.Int32(&pk.Entries[i].NetEaseGrowth) // growthLevelData
+		}
+		for i := range pk.Entries {
+			io.Bool(&pk.Entries[i].NetEaseHideScreen) // hideUserDataScreenData
 		}
 	}
 }

@@ -158,6 +158,14 @@ type PlayerAuthInput struct {
 	CameraOrientation mgl32.Vec3
 
 	RawMoveVector mgl32.Vec2
+
+	// NetEase-only extensions sent by the Chinese NetEase client.
+	NetEaseCameraDeparted bool
+	NetEaseThirdPerson    bool
+	NetEaseRotation       mgl32.Vec2
+	NetEaseReadyPosDirty  bool
+	NetEaseOnGround       bool
+	NetEaseResetPosition  uint8
 }
 
 func (pk *PlayerAuthInput) ID() uint32 {
@@ -185,6 +193,11 @@ func (pk *PlayerAuthInput) Marshal(io protocol.IO) {
 	io.Varuint64(&pk.Tick)
 	io.Vec3(&pk.Delta)
 
+	if NetEaseOf(io) {
+		// NetEase >= 1.16.200: cameraDeparted bool right after Delta.
+		io.Bool(&pk.NetEaseCameraDeparted)
+	}
+
 	if pk.InputData.Load(InputFlagPerformItemInteraction) {
 		io.PlayerInventoryAction(&pk.ItemInteractionData)
 	}
@@ -208,6 +221,17 @@ func (pk *PlayerAuthInput) Marshal(io protocol.IO) {
 	io.Vec2(&pk.AnalogueMoveVector)
 	io.Vec3(&pk.CameraOrientation)
 	io.Vec2(&pk.RawMoveVector)
+
+	if NetEaseOf(io) {
+		// NetEase >= 1.21.50 tail block after rawMoveVector:
+		// thirdPersonPerspective bool, playerRotationToCamera Vec2,
+		// readyPosDeltaDirty bool, onGround bool, resetPosition byte.
+		io.Bool(&pk.NetEaseThirdPerson)
+		io.Vec2(&pk.NetEaseRotation)
+		io.Bool(&pk.NetEaseReadyPosDirty)
+		io.Bool(&pk.NetEaseOnGround)
+		io.Uint8(&pk.NetEaseResetPosition)
+	}
 }
 
 var playerBlockActionsHasPosition = map[int32]bool{

@@ -75,6 +75,11 @@ func (uc UserConfig) minecraftListenConfig(conf Config) minecraft.ListenConfig {
 		AuthenticationDisabled: conf.AuthDisabled,
 		ResourcePacks:          conf.Resources,
 		TexturePacksRequired:   conf.ResourcesRequired,
+		// NetEase 国服会下发未注册的专有包（200 PyRpc / 203 NETEASE_JSON / 236 SyncSkin 等），
+		// 当作 Unknown 忽略，避免默认立即断连。
+		AllowUnknownPackets: true,
+		// 兜底：网易专有尾部字段未逐一对齐前，残留字节不再立刻断连，残留仍写入 pktdump 供后续对齐。
+		AllowInvalidPackets: true,
 		Compression:            conf.Compression,
 		CompressionSelector: func(proto minecraft.Protocol) packet.Compression {
 			if proto.ID() < 649 {

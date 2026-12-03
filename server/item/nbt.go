@@ -38,6 +38,9 @@ func WriteNBT(s Stack, disk bool) map[string]any {
 			tag[k] = v
 		}
 	}
+	for k, v := range s.NBT() {
+		tag[k] = v
+	}
 	writeAnvilCost(tag, s)
 	writeDamage(tag, s, disk)
 	writeDisplay(tag, s)

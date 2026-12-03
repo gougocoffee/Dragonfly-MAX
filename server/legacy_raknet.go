@@ -63,7 +63,7 @@ func (n projectRakNet) PingContext(ctx context.Context, address string) ([]byte,
 	return (raknet.Dialer{ErrorLog: n.log}).PingContext(ctx, address)
 }
 func (n projectRakNet) Listen(address string) (minecraft.NetworkListener, error) {
-	return (raknet.ListenConfig{ErrorLog: n.log}).Listen(address)
+	return (raknet.ListenConfig{DisableCookies: true, ErrorLog: n.log}).Listen(address)
 }
 
 type legacyRakNet struct{ minecraft.Network }

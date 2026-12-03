@@ -74,7 +74,7 @@ func (h *tmHandler) Handle(_ context.Context, r slog.Record) error {
 
 	var b strings.Builder
 	b.WriteString(cGray + r.Time.Format("15:04:05") + cReset + " ")
-	b.WriteString(cLime + cBold + "TM-Dragonfly" + cReset + " ")
+	b.WriteString(cLime + cBold + "Dragonfly-MAX" + cReset + " ")
 	b.WriteString(colour + "[" + name + "]" + cReset + " ")
 	b.WriteString(r.Message)
 

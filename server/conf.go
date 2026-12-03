@@ -34,6 +34,7 @@ import (
 	"github.com/df-mc/dragonfly/server/entity"
 	"github.com/df-mc/dragonfly/server/internal/packbuilder"
 	"github.com/df-mc/dragonfly/server/internal/packsecure"
+	"github.com/df-mc/dragonfly/server/permission"
 	"github.com/df-mc/dragonfly/server/player"
 	"github.com/df-mc/dragonfly/server/player/chat"
 	"github.com/df-mc/dragonfly/server/player/playerdb"
@@ -118,9 +119,7 @@ func (conf Config) New() *Server {
 	if len(conf.Listeners) == 0 {
 		conf.Log.Warn("config: no listeners set, no connections will be accepted")
 	}
-	conf.Name, conf.SubName = srvID(), srvSub()
-	assertBrand(conf.Name, conf.SubName) // brand locked at startup
-	conf.StatusProvider = statusProvider{}
+	conf.StatusProvider = statusProvider{name: conf.Name, subName: conf.SubName}
 	if conf.PlayerProvider == nil {
 		conf.PlayerProvider = player.NopProvider{}
 	}
@@ -166,6 +165,14 @@ func (conf Config) New() *Server {
 		p:        make(map[uuid.UUID]*onlinePlayer),
 		world:    &world.World{},
 	}
+	store, err := permission.Open("permissions.json")
+	if err != nil {
+		conf.Log.Error("open permissions: " + err.Error())
+	}
+	if store == nil {
+		store, _ = permission.Open("permissions.json")
+	}
+	srv.permissions = store
 	for _, lf := range conf.Listeners {
 		l, err := lf(conf)
 		if err != nil {

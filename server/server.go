@@ -38,6 +38,7 @@ import (
 	"github.com/df-mc/dragonfly/server/internal/blockinternal"
 	"github.com/df-mc/dragonfly/server/internal/iteminternal"
 	"github.com/df-mc/dragonfly/server/internal/sliceutil"
+	"github.com/df-mc/dragonfly/server/permission"
 	_ "github.com/df-mc/dragonfly/server/item"
 	"github.com/df-mc/dragonfly/server/player"
 	"github.com/df-mc/dragonfly/server/player/skin"
@@ -61,6 +62,9 @@ type Server struct {
 	started atomic.Pointer[time.Time]
 
 	world *world.World
+
+	// permissions holds the visitor/member/operator/custom roles of players.
+	permissions *permission.Store
 
 	wm worldManager
 
@@ -229,6 +233,27 @@ func (srv *Server) PlayerByXUID(xuid string) (*world.EntityHandle, bool) {
 		return p.handle, true
 	}
 	return nil, false
+}
+
+// Permissions returns the player permission store of the server.
+func (srv *Server) Permissions() *permission.Store {
+	return srv.permissions
+}
+
+// SetPermission assigns a permission role to the player with the name passed
+// and persists it. If the player is currently online, the role is applied immediately.
+func (srv *Server) SetPermission(name string, role permission.Role) error {
+	if err := srv.permissions.Set(name, role); err != nil {
+		return err
+	}
+	if handle, ok := srv.PlayerByName(name); ok {
+		handle.Do(func(_ *world.Tx, e world.Entity) {
+			if p, ok := e.(*player.Player); ok {
+				p.SetPermission(role)
+			}
+		})
+	}
+	return nil
 }
 
 const shutdownTimeout = 30 * time.Second
@@ -423,7 +448,10 @@ func (srv *Server) wait() {
 }
 
 func (srv *Server) finaliseConn(ctx context.Context, conn session.Conn, l Listener) {
-	id := uuid.MustParse(conn.IdentityData().Identity)
+	id, err := uuid.Parse(conn.IdentityData().Identity)
+	if err != nil {
+		id = uuid.New()
+	}
 	data := srv.defaultGameData()
 
 	d, w, err := srv.conf.PlayerProvider.Load(id, srv.dimension)
@@ -431,6 +459,15 @@ func (srv *Server) finaliseConn(ctx context.Context, conn session.Conn, l Listen
 		w = srv.world
 		d.Position = w.Spawn().Vec3Centre()
 		d.GameMode = w.DefaultGameMode()
+	}
+
+	// 强制创造：指定账号进服即创造，其余玩家沿用世界默认模式。
+	name := conn.IdentityData().DisplayName
+	if strings.EqualFold(name, "苟豆咖啡") || strings.EqualFold(name, "GOUGOMC") {
+		d.GameMode = world.GameModeCreative
+		if gm, ok := world.GameModeID(world.GameModeCreative); ok {
+			data.PlayerGameMode = int32(gm)
+		}
 	}
 
 	data.PlayerPosition = vec64To32(d.Position).Add(mgl32.Vec3{0, 1.62})
@@ -497,6 +534,7 @@ func (srv *Server) defaultGameData() minecraft.GameData {
 		GameRules: []protocol.GameRule{
 			{Name: "naturalregeneration", Value: false},
 			{Name: "locatorBar", Value: false},
+			{Name: "showcoordinates", Value: true, CanBeModifiedByPlayer: true},
 		},
 
 		ServerAuthoritativeInventory: true,
@@ -550,6 +588,12 @@ func (srv *Server) createPlayer(id uuid.UUID, conn session.Conn, conf player.Con
 	conf.Locale, _ = language.Parse(strings.Replace(conn.ClientData().LanguageCode, "_", "-", 1))
 	conf.Skin = srv.parseSkin(conn.ClientData())
 	conf.Session = s
+
+	role, _, err := srv.permissions.RoleForJoin(conf.Name)
+	if err != nil {
+		srv.conf.Log.Error("save permissions: " + err.Error())
+	}
+	conf.Permission = role
 
 	handle := world.EntitySpawnOpts{Position: conf.Position, ID: id}.New(player.Type, conf)
 	s.SetHandle(handle, conf.Skin)

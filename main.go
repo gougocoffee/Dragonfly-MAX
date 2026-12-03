@@ -33,6 +33,9 @@ import (
 	"time"
 
 	"github.com/df-mc/dragonfly/server"
+	"github.com/df-mc/dragonfly/server/world"
+	"github.com/df-mc/dragonfly/server/permission"
+	"github.com/df-mc/dragonfly/host"
 	"github.com/df-mc/dragonfly/server/player/chat"
 	"github.com/pelletier/go-toml"
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
@@ -71,9 +74,12 @@ func main() {
 
 	srv := conf.New()
 	srv.CloseOnProgramEnd()
-	operators := loadOps("ops.yml")
-	registerCommands(srv, operators)
-	startConsoleReader(log, srv, operators, time.Now())
+	registerCommands(srv)
+	if err := host.LoadAll(srv, "plugins"); err != nil {
+		log.Error("插件加载失败", "err", err)
+	}
+	defer host.Close()
+	startConsoleReader(log, srv, time.Now())
 
 	srv.Listen()
 	log.Info(cLime + "Server is up — Bedrock " + bedrockRange + cReset)
@@ -81,11 +87,12 @@ func main() {
 	spawn := srv.World().Spawn()
 	for p := range srv.Accept() {
 		log.Info("Player joined", "name", p.Name(), "version", p.GameVersion())
-		p.Handle(spawnProtect{o: operators, name: p.Name(), spawn: spawn, radius: conf.SpawnProtection}) // spawn protection for non-ops
+		p.Handle(spawnProtect{spawn: spawn, radius: conf.SpawnProtection}) // spawn protection for non-ops
+		host.PlayerJoined(p)
 	}
 }
 
-func startConsoleReader(log *slog.Logger, srv *server.Server, operators *ops, startedAt time.Time) {
+func startConsoleReader(log *slog.Logger, srv *server.Server, startedAt time.Time) {
 	go func() {
 		sc := bufio.NewScanner(os.Stdin)
 		sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
@@ -115,12 +122,24 @@ func startConsoleReader(log *slog.Logger, srv *server.Server, operators *ops, st
 				setTime(srv, strings.TrimSpace(line[len("time "):]))
 			case strings.HasPrefix(line, "op "):
 				if nick := strings.TrimSpace(line[3:]); nick != "" {
-					display := grantOp(srv, operators, nil, nick) // full nick + notify in-game
-					fmt.Println(display, "is now an operator")
+					_ = srv.SetPermission(nick, permission.NewRole(permission.LevelOperator))
+					fmt.Println(nick, "is now an operator")
 				}
+			case strings.HasPrefix(line, "gamemode "), strings.HasPrefix(line, "gm "):
+				parts := strings.Fields(line)
+				if len(parts) < 2 {
+					fmt.Println("usage: gamemode <survival|creative|adventure|spectator|0-3> [player]")
+					break
+				}
+				mode, ok := gameModeByName(parts[1])
+				if !ok {
+					fmt.Println("game mode: survival, creative, adventure or spectator")
+					break
+				}
+				setConsoleGameMode(srv, mode, strings.Join(parts[2:], " "))
 			case strings.HasPrefix(line, "deop "):
 				if nick := strings.TrimSpace(line[5:]); nick != "" {
-					operators.remove(nick)
+					_ = srv.SetPermission(nick, permission.NewRole(permission.LevelMember))
 					fmt.Println(nick, "is no longer an operator")
 				}
 			case line == "stop":
@@ -154,6 +173,7 @@ func printHelp() {
 		{"time set <t>", "day, noon, night, midnight or ticks"},
 		{"op <nick>", "grant operator (in-game: weather, time, gm, tp)"},
 		{"deop <nick>", "revoke operator"},
+		{"gamemode <mode> [nick]", "survival|creative|adventure|spectator (console)"},
 		{"say <message>", "broadcast a message to everyone"},
 		{"stop", "shut the server down"},
 	} {
@@ -282,4 +302,34 @@ func readConfig(log *slog.Logger) (server.UserConfig, server.Config, error) {
 	}
 	conf, err := c.Config(log)
 	return c, conf, err
+}
+
+func setConsoleGameMode(srv *server.Server, mode world.GameMode, name string) {
+	matched := false
+	for p := range srv.Players(nil) {
+		if name == "" || strings.EqualFold(p.Name(), name) {
+			p.SetGameMode(mode)
+			fmt.Printf("Set %s to %s\n", p.Name(), gameModeName(mode))
+			matched = true
+		}
+	}
+	if !matched {
+		if name == "" {
+			fmt.Println("no online player")
+		} else {
+			fmt.Printf("player '%s' not online\n", name)
+		}
+	}
+}
+
+func gameModeName(m world.GameMode) string {
+	switch m {
+	case world.GameModeCreative:
+		return "creative"
+	case world.GameModeAdventure:
+		return "adventure"
+	case world.GameModeSpectator:
+		return "spectator"
+	}
+	return "survival"
 }

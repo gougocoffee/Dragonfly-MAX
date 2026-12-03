@@ -47,7 +47,9 @@ func itemStackResponse786(r protocol.IO, x *protocol.ItemStackResponse) {
 }
 
 func stackRespContainer786(r protocol.IO, x *protocol.StackResponseContainerInfo) {
-
+	if NetEaseOf(r) {
+		x.Container.ContainerID = netEaseStandardToWire(x.Container.ContainerID)
+	}
 	if p := ProtoOf(r); p != 0 && p < 729 {
 		r.Uint8(&x.Container.ContainerID)
 	} else {

@@ -33,6 +33,7 @@ import (
 	"github.com/df-mc/dragonfly/server/block"
 	"github.com/df-mc/dragonfly/server/entity"
 	"github.com/df-mc/dragonfly/server/entity/effect"
+	"github.com/df-mc/dragonfly/server/permission"
 	"github.com/df-mc/dragonfly/server/item"
 	"github.com/df-mc/dragonfly/server/item/creative"
 	"github.com/df-mc/dragonfly/server/item/inventory"
@@ -535,6 +536,10 @@ func (s *Session) SendGameMode(c Controllable) {
 }
 
 func (s *Session) SendAbilities(c Controllable) {
+	role := permission.Role{}
+	if pr, ok := c.(interface{ Permission() permission.Role }); ok {
+		role = pr.Permission()
+	}
 	mode, abilities := c.GameMode(), uint32(0)
 	if mode.AllowsFlying() {
 		abilities |= protocol.AbilityMayFly
@@ -557,9 +562,12 @@ func (s *Session) SendAbilities(c Controllable) {
 	if mode.AllowsInteraction() {
 		abilities |= protocol.AbilityDoorsAndSwitches | protocol.AbilityOpenContainers | protocol.AbilityAttackPlayers | protocol.AbilityAttackMobs
 	}
+	if mode != world.GameModeSpectator {
+		abilities = applyRoleAbilities(abilities, role.Abilities())
+	}
 	s.writePacket(&packet.UpdateAbilities{AbilityData: protocol.AbilityData{
 		EntityUniqueID:     selfEntityRuntimeID,
-		PlayerPermissions:  packet.PermissionLevelMember,
+		PlayerPermissions:  protocolPermissionLevel(role.Level),
 		CommandPermissions: protocol.CommandPermissionLevelAny,
 		Layers: []protocol.AbilityLayer{
 			{
@@ -572,6 +580,15 @@ func (s *Session) SendAbilities(c Controllable) {
 			},
 		},
 	}})
+	if mode != world.GameModeSpectator {
+		s.writePacket(&packet.AdventureSettings{
+			CommandPermissionLevel:  uint32(protocol.CommandPermissionLevelAny),
+			ActionPermissions:       actionPermissions(abilities),
+			PermissionLevel:         uint32(protocolPermissionLevel(role.Level)),
+			CustomStoredPermissions: actionPermissions(uint32(role.Abilities())),
+			PlayerUniqueID:          selfEntityRuntimeID,
+		})
+	}
 }
 
 func (s *Session) SendHealth(health, max, absorption float64) {

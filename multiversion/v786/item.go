@@ -210,8 +210,13 @@ func writeItemInstance786(w *protocol.Writer, shield int32, i *protocol.ItemInst
 type Reader786 struct {
 	*protocol.Reader
 
-	Proto uint32
+	Proto   uint32
+	NetEase bool
 }
+
+// SetNetEase marks the reader as belonging to a NetEase (国服) connection.
+func (r *Reader786) SetNetEase(b bool) { r.NetEase = b }
+func (r *Reader786) IsNetEase() bool { return r.NetEase }
 
 func (r Reader786) Item(x *protocol.ItemStack) {
 	readItem786(r.Reader, itemdata.ShieldID(r.Proto), x)
@@ -226,8 +231,13 @@ func (r Reader786) EntityMetadata(x *protocol.EntityMetadata) { readEntityMetada
 type Writer786 struct {
 	*protocol.Writer
 
-	Proto uint32
+	Proto   uint32
+	NetEase bool
 }
+
+// SetNetEase marks the writer as belonging to a NetEase (国服) connection.
+func (w *Writer786) SetNetEase(b bool) { w.NetEase = b }
+func (w *Writer786) IsNetEase() bool { return w.NetEase }
 
 func (w Writer786) Item(x *protocol.ItemStack) {
 	cp := translateItemIDs(w.Proto, *x)

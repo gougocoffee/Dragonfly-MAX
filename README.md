@@ -2,7 +2,7 @@
   <img src="assets/gopher.png" height="250" alt="Go gopher holding a Minecraft map">
 </p>
 
-<h1 align="center">TM-Dragonfly</h1>
+<h1 align="center">Dragonfly-MAX</h1>
 
 <p align="center">
   Minecraft: Bedrock server software in Go — one listener for supported Bedrock clients from 1.20.0 to 1.26.66.
@@ -12,7 +12,6 @@
   <img src="https://img.shields.io/badge/go-1.26+-00ADD8?logo=go&logoColor=white" alt="Go 1.26+">
   <img src="https://img.shields.io/badge/bedrock-1.20.0%20→%201.26.66-9BE564" alt="Bedrock 1.20.0 to 1.26.66">
   <img src="https://img.shields.io/badge/license-MIT-brightgreen" alt="MIT License">
-  <a href="https://t.me/TMDragonfly"><img src="https://img.shields.io/badge/telegram-@TMDragonfly-229ED9?logo=telegram&logoColor=white" alt="Telegram"></a>
 </p>
 
 ## What is this?
@@ -35,13 +34,13 @@ underneath — build your game on top of it as a Go library.
 Needs **Go 1.26+**.
 
 ```shell
-git clone https://github.com/TrueTemm/TM-Dragonfly
-cd TM-Dragonfly
+git clone https://github.com/gougocoffee/Dragonfly-MAX
+cd Dragonfly-MAX
 go run .
 ```
 
 A `config.toml` and `ops.yml` are written on first start. Type `stop` or press **ctrl+c** to shut
-down. Release build: `go build -o tm-dragonfly .`
+down. Release build: `go build -o dragonfly-max .`
 
 ## Network ports
 
@@ -72,5 +71,3 @@ printed only when a NetherNet listener fails to open or stops with an error.
 ## License
 
 MIT — see [LICENSE](LICENSE). Credits: [Dragonfly](https://github.com/df-mc/dragonfly).
-
-Telegram: [@TMDragonfly](https://t.me/TMDragonfly)

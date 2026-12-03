@@ -13,6 +13,7 @@ Thumbs.db
 /resources/
 config.toml
 ops.yml
+permissions.json
 
 # logs
 logs/

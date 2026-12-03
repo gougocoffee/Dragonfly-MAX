@@ -288,6 +288,7 @@ func (s *Session) Spawn(c Controllable, tx *world.Tx) {
 	s.SendHealth(c.Health(), c.MaxHealth(), c.Absorption())
 	s.SendExperience(c.ExperienceLevel(), c.ExperienceProgress())
 	s.SendFood(c.Food(), 0, 0)
+	s.EnableCoordinates(true)
 
 	pos := c.Position()
 	s.chunkLoader = world.NewLoader(int(s.chunkRadius), tx.World(), s)
@@ -605,6 +606,10 @@ func (s *Session) registerHandlers() {
 func (s *Session) writePacket(pk packet.Packet) {
 	if s == Nop {
 		return
+	}
+	switch pk.(type) {
+	case *packet.AddPlayer, *packet.AddActor, *packet.PlayerList, *packet.PlayerSkin, *packet.RemoveActor:
+		slog.Debug("entity pkt", "to", s.conn.IdentityData().DisplayName, "type", fmt.Sprintf("%T", pk), "id", pk.ID())
 	}
 	s.outMu.Lock()
 	s.out = append(s.out, pk)

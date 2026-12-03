@@ -38,6 +38,7 @@ import (
 	"github.com/df-mc/dragonfly/server/cmd"
 	"github.com/df-mc/dragonfly/server/entity"
 	"github.com/df-mc/dragonfly/server/entity/effect"
+	"github.com/df-mc/dragonfly/server/permission"
 	"github.com/df-mc/dragonfly/server/event"
 	"github.com/df-mc/dragonfly/server/item"
 	"github.com/df-mc/dragonfly/server/item/enchantment"
@@ -70,6 +71,7 @@ type playerData struct {
 	scale             float64
 
 	gameMode world.GameMode
+	perm     permission.Role
 	skin     skin.Skin
 	s        *session.Session
 	h        Handler
@@ -1588,7 +1590,15 @@ func (p *Player) UseItemOnBlock(pos cube.Pos, face cube.Face, clickPos mgl64.Vec
 	i, left := p.HeldItems()
 	b := p.tx.Block(pos)
 	if act, ok := b.(block.Activatable); ok {
-
+		_, container := b.(block.Container)
+		if container && !p.HasPermission(permission.AbilityOpenContainers) {
+			p.resendNearbyBlocks(pos, face)
+			return
+		}
+		if !container && !p.HasPermission(permission.AbilityDoorsAndSwitches) {
+			p.resendNearbyBlocks(pos, face)
+			return
+		}
 		if !p.Sneaking() || i.Empty() {
 
 			if useCtx := p.useContext(); act.Activate(pos, face, p.tx, p, useCtx) {
@@ -1656,6 +1666,13 @@ func (p *Player) UseItemOnEntity(e world.Entity) bool {
 
 func (p *Player) AttackEntity(e world.Entity) bool {
 	if !p.canReach(e.Position()) {
+		return false
+	}
+	if _, isPlayer := e.(*Player); isPlayer {
+		if !p.HasPermission(permission.AbilityAttackPlayers) {
+			return false
+		}
+	} else if !p.HasPermission(permission.AbilityAttackMobs) {
 		return false
 	}
 
@@ -1752,6 +1769,10 @@ func (p *Player) StartBreaking(pos cube.Pos, face cube.Face) {
 	p.AbortBreaking()
 	if _, air := p.tx.Block(pos).(block.Air); air || !p.canReach(pos.Vec3Centre()) {
 
+		return
+	}
+	if !p.HasPermission(permission.AbilityMine) {
+		p.resendNearbyBlock(pos)
 		return
 	}
 	if _, ok := p.tx.Block(pos.Side(face)).(block.Fire); ok {
@@ -1871,7 +1892,7 @@ func (p *Player) PlaceBlock(pos cube.Pos, b world.Block, ctx *item.UseContext) {
 }
 
 func (p *Player) placeBlock(pos cube.Pos, b world.Block, ignoreBBox bool) bool {
-	if !p.canReach(pos.Vec3Centre()) || !p.GameMode().AllowsEditing() {
+	if !p.canReach(pos.Vec3Centre()) || !p.GameMode().AllowsEditing() || !p.HasPermission(permission.AbilityBuild) {
 		p.resendNearbyBlocks(pos, cube.Faces()...)
 		return false
 	}
@@ -1925,7 +1946,7 @@ func (p *Player) BreakBlock(pos cube.Pos) {
 
 		return
 	}
-	if !p.canReach(pos.Vec3Centre()) || !p.GameMode().AllowsEditing() {
+	if !p.canReach(pos.Vec3Centre()) || !p.GameMode().AllowsEditing() || !p.HasPermission(permission.AbilityMine) {
 		p.resendNearbyBlocks(pos)
 		return
 	}

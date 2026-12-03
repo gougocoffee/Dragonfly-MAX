@@ -51,10 +51,36 @@ func marshalItemStackRequest786(io protocol.IO, pk *protocol.ItemStackRequest) {
 	io.Int32(&pk.FilterCause)
 }
 
-func stackReqSlot786(r protocol.IO, x *protocol.StackRequestSlotInfo) {
+// netEaseWireToStandard 将网易线路上的容器槽位编号还原为标准枚举编号。
+// 网易在线路索引 17 插入了一个标准枚举不存在的 RECIPE_CUSTOM，标准索引 >=17
+// 的槽位在线路上编号 +1；线路 17 为未知自定义槽位（标准无对应，置 0）。
+func netEaseWireToStandard(id byte) byte {
+	switch {
+	case id == 17:
+		return 0
+	case id > 17:
+		return id - 1
+	default:
+		return id
+	}
+}
 
+// netEaseStandardToWire 是 netEaseWireToStandard 的逆映射：标准索引 >=17 的
+// 槽位编码到网易线路时编号 +1。
+func netEaseStandardToWire(id byte) byte {
+	if id >= 17 {
+		return id + 1
+	}
+	return id
+}
+
+func stackReqSlot786(r protocol.IO, x *protocol.StackRequestSlotInfo) {
+	ne := NetEaseOf(r)
 	if p := ProtoOf(r); p != 0 && p < 712 {
 		r.Uint8(&x.Container.ContainerID)
+		if ne {
+			x.Container.ContainerID = netEaseWireToStandard(x.Container.ContainerID)
+		}
 		r.Uint8(&x.Slot)
 		r.Varint32(&x.StackNetworkID)
 		return
@@ -67,6 +93,9 @@ func stackReqSlot786(r protocol.IO, x *protocol.StackRequestSlotInfo) {
 		x.Container.DynamicContainerID = protocol.Option(id)
 	} else {
 		protocol.Single(r, &x.Container)
+	}
+	if ne {
+		x.Container.ContainerID = netEaseWireToStandard(x.Container.ContainerID)
 	}
 	r.Uint8(&x.Slot)
 	r.Varint32(&x.StackNetworkID)

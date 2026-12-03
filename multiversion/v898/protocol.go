@@ -40,11 +40,11 @@ func (Protocol) Packets(listener bool) packet.Pool {
 }
 
 func (Protocol) NewReader(r minecraft.ByteReader, shieldID int32, enableLimits bool) protocol.IO {
-	return v786.Reader786{Reader: protocol.NewReader(r, shieldID, enableLimits), Proto: 898}
+	return &v786.Reader786{Reader: protocol.NewReader(r, shieldID, enableLimits), Proto: 898, NetEase: true}
 }
 
 func (Protocol) NewWriter(w minecraft.ByteWriter, shieldID int32) protocol.IO {
-	return v786.Writer786{Writer: protocol.NewWriter(w, shieldID), Proto: 898}
+	return &v786.Writer786{Writer: protocol.NewWriter(w, shieldID), Proto: 898, NetEase: true}
 }
 
 func (p Protocol) ConvertToLatest(pk packet.Packet, conn *minecraft.Conn) []packet.Packet {

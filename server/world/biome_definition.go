@@ -21,6 +21,7 @@ package world
 
 import (
 	"encoding/binary"
+	"strings"
 
 	"github.com/sandertv/gophertunnel/minecraft/protocol"
 )
@@ -28,6 +29,17 @@ import (
 var (
 	maxVanillaBiomeID int
 )
+
+// biomeDefinitionName returns the biome name in the namespaced form the client expects.
+// Bare names such as "jungle" do not match since 1.21.40, so the client falls back
+// to default biome colours instead of the biome tint.
+func biomeDefinitionName(b interface{ String() string }) string {
+	name := b.String()
+	if strings.HasPrefix(name, "minecraft:") {
+		return name
+	}
+	return "minecraft:" + name
+}
 
 func finaliseBiomeRegistry() {
 	for _, b := range biomes {
@@ -56,7 +68,7 @@ func BiomeDefinitions() ([]protocol.BiomeDefinition, []string) {
 
 	encodedBiomes := make([]protocol.BiomeDefinition, 0, len(biomes))
 	for _, b := range biomes {
-		nameIndex := intern(b.String())
+		nameIndex := intern(biomeDefinitionName(b))
 
 		tags := b.Tags()
 		tagIndices := make([]uint16, len(tags))

@@ -74,6 +74,10 @@ func (pk *Text) Marshal(io protocol.IO) {
 	case packet.TextTypeChat, packet.TextTypeWhisper, packet.TextTypeAnnouncement:
 		io.String(&pk.SourceName)
 		io.String(&pk.Message)
+		// NetEase国服在 AuthorAndMessage 后附加参数表（varuint32 数量 + N 串），国际服省略。
+		if ne, ok := io.(interface{ IsNetEase() bool }); ok && ne.IsNetEase() {
+			protocol.FuncSlice(io, &pk.Parameters, io.String)
+		}
 	case packet.TextTypeRaw, packet.TextTypeTip, packet.TextTypeSystem, packet.TextTypeObject,
 		packet.TextTypeObjectWhisper, packet.TextTypeObjectAnnouncement:
 		io.String(&pk.Message)

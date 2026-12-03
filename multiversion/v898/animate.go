@@ -24,7 +24,12 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
 )
 
-type Animate struct{ packet.Animate }
+type Animate struct {
+	packet.Animate
+	// NetEaseAttackID is the NetEase-only trailing attack id (国服 >=1.21.130), a varLong
+	// appended right after the swing source. Vanilla clients omit it.
+	NetEaseAttackID int64
+}
 
 func (pk *Animate) Marshal(io protocol.IO) {
 	var swingSource protocol.Optional[string]
@@ -37,6 +42,9 @@ func (pk *Animate) Marshal(io protocol.IO) {
 	protocol.OptionalFunc(io, &swingSource, io.String)
 	if val, ok := swingSource.Value(); ok {
 		swingSourceFromString(io, &pk.SwingSource, val)
+	}
+	if ne, ok := io.(interface{ IsNetEase() bool }); ok && ne.IsNetEase() {
+		io.Varint64(&pk.NetEaseAttackID)
 	}
 }
 

@@ -90,6 +90,7 @@ func (uc UserConfig) netherNetListenerWithUDP(conf Config, shared *sharedGameUDP
 			Log:               conf.Log,
 			API:               webrtc.NewAPI(webrtc.WithSettingEngine(se)),
 			DisableTrickleICE: true,
+			AllowAnonymous:    true,
 			ConnContext: func(parent context.Context, _ *nethernet.Conn) (context.Context, context.CancelFunc) {
 				return context.WithTimeout(parent, 20*time.Second)
 			},

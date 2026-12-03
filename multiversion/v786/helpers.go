@@ -106,8 +106,27 @@ func ProtoOf(r protocol.IO) uint32 {
 	switch io := r.(type) {
 	case Reader786:
 		return io.Proto
+	case *Reader786:
+		return io.Proto
 	case Writer786:
+		return io.Proto
+	case *Writer786:
 		return io.Proto
 	}
 	return 0
+}
+
+// NetEaseOf reports whether the IO belongs to a NetEase (国服) connection.
+func NetEaseOf(io protocol.IO) bool {
+	switch v := io.(type) {
+	case Reader786:
+		return v.NetEase
+	case *Reader786:
+		return v.NetEase
+	case Writer786:
+		return v.NetEase
+	case *Writer786:
+		return v.NetEase
+	}
+	return false
 }

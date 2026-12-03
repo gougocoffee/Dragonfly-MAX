@@ -63,6 +63,16 @@ func (h *ItemStackRequestHandler) Handle(p packet.Packet, s *Session, tx *world.
 	defer s.inTransaction.Store(false)
 
 	for _, req := range pk.Requests {
+		for _, a := range req.Actions {
+			switch v := a.(type) {
+			case *protocol.TakeStackRequestAction:
+				s.conf.Log.Debug("[stackdbg] take", "src", fmt.Sprintf("cid=%v slot=%v netid=%v", v.Source.Container.ContainerID, v.Source.Slot, v.Source.StackNetworkID), "dst", fmt.Sprintf("cid=%v slot=%v netid=%v", v.Destination.Container.ContainerID, v.Destination.Slot, v.Destination.StackNetworkID), "count", v.Count)
+			case *protocol.CraftCreativeStackRequestAction:
+				s.conf.Log.Debug("[stackdbg] creative", "netID", v.CreativeItemNetworkID, "crafts", v.NumberOfCrafts)
+			default:
+				s.conf.Log.Debug("[stackdbg] action", "type", fmt.Sprintf("%T", a))
+			}
+		}
 		if err := h.handleRequest(req, s, tx, c); err != nil {
 
 			s.conf.Log.Debug("process packet: ItemStackRequest: resolve item stack request: " + err.Error())
