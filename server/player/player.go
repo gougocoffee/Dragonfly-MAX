@@ -2117,6 +2117,15 @@ func (p *Player) Teleport(pos mgl64.Vec3) {
 	p.forceTeleport(pos)
 }
 
+// ShowDimensionTransition plays the client-side dimension-change loading screen at the
+// player's current position without moving them to another dimension.
+func (p *Player) ShowDimensionTransition() {
+	if p.s == nil || p.s == session.Nop {
+		return
+	}
+	p.s.ShowDimensionTransition(p)
+}
+
 func (p *Player) TransferTo(w *world.World, pos mgl64.Vec3) {
 	if w == nil || w == p.tx.World() {
 		p.Teleport(pos)

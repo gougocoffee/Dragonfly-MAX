@@ -536,6 +536,21 @@ func (s *Session) changeDimension(dim int32, silent bool, c Controllable) {
 	})
 }
 
+// ShowDimensionTransition makes the client play the dimension-change loading screen
+// without actually moving the player to another dimension. Minigames call it when
+// dropping a player into an arena so the switch looks like a portal instead of a snap.
+func (s *Session) ShowDimensionTransition(c Controllable) {
+	if s == Nop || s.chunkLoader == nil {
+		return
+	}
+	w := s.chunkLoader.World()
+	if w == nil {
+		return
+	}
+	dim, _ := world.DimensionID(w.Dimension())
+	s.changeDimension(int32(dim), false, c)
+}
+
 func (s *Session) ChangingDimension() bool {
 	return s.changingDimension.Load()
 }
