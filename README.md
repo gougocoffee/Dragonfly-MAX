@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/gopher.png" height="250" alt="Go gopher holding a Minecraft map">
+  <img src="assets/gopher.png" height="250" alt="Blue gopher and white dog mascots standing in a Minecraft world">
 </p>
 
 <h1 align="center">Dragonfly-MAX</h1>
