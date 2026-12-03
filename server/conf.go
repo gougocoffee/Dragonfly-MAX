@@ -145,7 +145,7 @@ func (conf Config) New() *Server {
 		conf.Blocks = world.DefaultBlockRegistry
 	}
 	if conf.Compression == nil {
-		conf.Compression = packet.SnappyCompression
+		conf.Compression = packet.FlateCompression
 	}
 
 	conf.Blocks.Finalize()

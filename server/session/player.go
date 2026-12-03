@@ -550,6 +550,18 @@ func (s *Session) SendAbilities(c Controllable) {
 	if !mode.HasCollision() {
 		abilities |= protocol.AbilityNoClip
 	}
+	// Minigames (bedwars lobby/spectating, admin panels) grant flight or collision-free
+	// movement per player, independently of the game mode.
+	if fa, ok := c.(interface{ FlightAllowed() bool }); ok {
+		if fa.FlightAllowed() {
+			abilities |= protocol.AbilityMayFly
+		} else {
+			abilities &^= protocol.AbilityMayFly | protocol.AbilityFlying
+		}
+	}
+	if nc, ok := c.(interface{ NoClip() bool }); ok && nc.NoClip() {
+		abilities |= protocol.AbilityNoClip
+	}
 	if !mode.AllowsTakingDamage() {
 		abilities |= protocol.AbilityInvulnerable
 	}

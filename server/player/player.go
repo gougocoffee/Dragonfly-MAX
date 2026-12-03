@@ -104,6 +104,12 @@ type playerData struct {
 	flightSpeed         float64
 	verticalFlightSpeed float64
 
+	// mayFlyOverride lets minigames grant or revoke flight independently of the game mode.
+	// 0 = not set, 1 = allowed, 2 = denied.
+	mayFlyOverride atomic.Int32
+	// noClip disables collision handling for the player, used by spectator-like modes.
+	noClip atomic.Bool
+
 	health     *entity.HealthManager
 	experience *entity.ExperienceManager
 	effects    *entity.EffectManager
@@ -466,6 +472,39 @@ func (p *Player) SetVerticalFlightSpeed(flightSpeed float64) {
 
 func (p *Player) VerticalFlightSpeed() float64 {
 	return p.verticalFlightSpeed
+}
+
+// FlightAllowed reports whether the player is currently allowed to fly.
+func (p *Player) FlightAllowed() bool {
+	switch p.mayFlyOverride.Load() {
+	case 1:
+		return true
+	case 2:
+		return false
+	default:
+		return p.gameMode.AllowsFlying()
+	}
+}
+
+// SetFlightAllowed grants or revokes flight for the player, overriding the game mode.
+func (p *Player) SetFlightAllowed(allowed bool) {
+	if allowed {
+		p.mayFlyOverride.Store(1)
+	} else {
+		p.mayFlyOverride.Store(2)
+	}
+	p.session().SendAbilities(p)
+}
+
+// NoClip reports whether collision handling is disabled for the player.
+func (p *Player) NoClip() bool {
+	return p.noClip.Load()
+}
+
+// SetNoClip disables or restores collision handling for the player.
+func (p *Player) SetNoClip(enabled bool) {
+	p.noClip.Store(enabled)
+	p.session().SendAbilities(p)
 }
 
 func (p *Player) Health() float64 {
@@ -2477,9 +2516,21 @@ func (p *Player) Latency() time.Duration {
 	return p.session().Latency()
 }
 
+// TickHook 由插件宿主设置，每个玩家每游戏刻调用一次，参数是该玩家所在世界的事务。
+// 宿主用它把“每刻都要跑”的插件逻辑（排队传送、掉落拉回等）接进内核。
+var TickHook func(tx *world.Tx, p *Player)
+
 func (p *Player) Tick(tx *world.Tx, current int64) {
 
 	p.session().Tick(tx, p)
+	if h := TickHook; h != nil {
+		func() {
+			defer func() {
+				_ = recover() // 插件逻辑出问题不能拖垮玩家 tick
+			}()
+			h(tx, p)
+		}()
+	}
 	if p.Dead() {
 		return
 	}
@@ -2984,6 +3035,11 @@ func (p *Player) TurnLecternPage(pos cube.Pos, page int) error {
 }
 
 func (p *Player) updateState() {
+	if p.tx == nil || p.tx.Closed() {
+		// 插件在自己的 goroutine 里改状态（例如刷新计分板对应的 NameTag）时，玩家缓存的事务
+		// 可能已经结束；这时跳过本次推送，等下一帧在有效事务里的状态刷新把新值带上。
+		return
+	}
 	for _, v := range p.viewers() {
 		v.ViewEntityState(p)
 	}
@@ -2992,6 +3048,10 @@ func (p *Player) updateState() {
 func (p *Player) Breathing() bool {
 	_, breathing := p.Effect(effect.WaterBreathing)
 	_, conduitPower := p.Effect(effect.ConduitPower)
+	if p.tx == nil || p.tx.Closed() {
+		// 事务已结束（例如别的 goroutine 触发实体状态推送）：按未入水处理，避免读已完成的事务。
+		return true
+	}
 	_, submerged := p.tx.Liquid(cube.PosFromVec3(entity.EyePosition(p)))
 	return !p.GameMode().AllowsTakingDamage() || !submerged || breathing || conduitPower
 }
@@ -3292,10 +3352,19 @@ func (p *Player) broadcastArmour(_ int, before, after item.Stack) {
 }
 
 func (p *Player) viewers() []world.Viewer {
-	viewers := p.tx.Viewers(p.Position())
-	var s world.Viewer = p.session()
-	if slices.Index(viewers, s) == -1 && p.s != nil {
-		return append(viewers, p.s)
+	var viewers []world.Viewer
+	// Plugins (and the server itself) may call state-updating methods such as SetNameTag
+	// from their own goroutine, where the player's cached transaction may already have
+	// finished. Fall back to the player's own session instead of panicking.
+	if p.tx != nil && !p.tx.Closed() {
+		viewers = p.tx.Viewers(p.Position())
+	}
+	if p.s == nil {
+		return viewers
+	}
+	var s world.Viewer = p.s
+	if slices.Index(viewers, s) == -1 {
+		return append(viewers, s)
 	}
 	return viewers
 }

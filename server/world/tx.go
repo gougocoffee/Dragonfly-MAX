@@ -75,6 +75,12 @@ func (tx *Tx) SetBlockEntity(pos cube.Pos, b Block) {
 	tx.setBlockEntity(pos, b)
 }
 
+// Closed reports whether the transaction has already finished. Callers that only need
+// read access can use it to fall back to another transaction instead of panicking.
+func (tx *Tx) Closed() bool {
+	return tx.closed
+}
+
 func (tx *Tx) Block(pos cube.Pos) Block {
 	return tx.block(pos)
 }

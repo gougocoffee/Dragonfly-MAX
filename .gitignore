@@ -30,3 +30,11 @@ tm-dragonfly.exe
 releases/
 
 /worlds/
+
+# 自研插件与地图数据，不进仓库
+/plugins/
+/_plugin-src/
+/plugin-src/
+/worlds/
+/bedwars/
+*.so

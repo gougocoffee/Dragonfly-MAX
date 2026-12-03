@@ -95,6 +95,31 @@ type ChangeWorldHandler interface {
 	OnChangeWorld(p *player.Player, before, after *world.World)
 }
 
+// MoveHandler 在玩家移动（客户端上报新位置）时调用，带事务上下文。
+type MoveHandler interface {
+	OnMove(ctx *player.Context, p *player.Player, pos mgl64.Vec3, rot cube.Rotation)
+}
+
+// TickHandler 在玩家每个游戏刻调用一次，即使玩家站着不动也会来。
+// 需要做排队动作（传送/换模式/发装备）的插件应该把逻辑放这里。
+type TickHandler interface {
+	OnTick(tx *world.Tx, p *player.Player)
+}
+
+func init() {
+	// 把每刻回调接进内核：玩家 tick 时会带着自己所在世界的事务调到这里。
+	player.TickHook = func(tx *world.Tx, p *player.Player) {
+		for _, pl := range snapshot() {
+			if h, ok := pl.(TickHandler); ok {
+				func() {
+					defer recoverPlugin(pl)
+					h.OnTick(tx, p)
+				}()
+			}
+		}
+	}
+}
+
 // CloseHandler 在服务器关闭时调用，插件在这里关掉自己开的世界、文件、协程。
 type CloseHandler interface {
 	Close()
@@ -289,6 +314,17 @@ func (dispatchHandler) HandleBlockPick(ctx *player.Context, pos cube.Pos, b worl
 			if ctx.Cancelled() {
 				return
 			}
+		}
+	}
+}
+
+func (dispatchHandler) HandleMove(ctx *player.Context, pos mgl64.Vec3, rot cube.Rotation) {
+	for _, pl := range snapshot() {
+		if h, ok := pl.(MoveHandler); ok {
+			func() {
+				defer recoverPlugin(pl)
+				h.OnMove(ctx, ctx.Player(), pos, rot)
+			}()
 		}
 	}
 }

@@ -88,6 +88,24 @@ func (srv *Server) WorldNames() []string {
 	return names
 }
 
+// Nether returns the nether world, falling back to the main world when the server
+// does not load a separate nether dimension.
+func (srv *Server) Nether() *world.World {
+	if w, ok := srv.WorldByName("nether"); ok {
+		return w
+	}
+	return srv.World()
+}
+
+// End returns the end world, falling back to the main world when the server does
+// not load a separate end dimension.
+func (srv *Server) End() *world.World {
+	if w, ok := srv.WorldByName("end"); ok {
+		return w
+	}
+	return srv.World()
+}
+
 func (srv *Server) WorldByName(name string) (*world.World, bool) {
 	srv.wm.mu.RLock()
 	defer srv.wm.mu.RUnlock()

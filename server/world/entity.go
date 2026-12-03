@@ -462,8 +462,23 @@ func (reg EntityRegistry) Config() EntityRegistryConfig {
 }
 
 func (reg EntityRegistry) Lookup(name string) (EntityType, bool) {
-	t, ok := reg.ent[name]
-	return t, ok
+	if t, ok := reg.ent[name]; ok {
+		return t, true
+	}
+	if v, ok := extraEntityTypes.Load(name); ok {
+		return v.(EntityType), true
+	}
+	return nil, false
+}
+
+// extraEntityTypes lets plugins register custom entity types at runtime, for example the
+// shop villagers used by the bedwars plugin.
+var extraEntityTypes sync.Map
+
+// RegisterEntityType registers an entity type so it can be looked up by name. Plugins use
+// it for entity types that are not part of the vanilla registry.
+func RegisterEntityType(t EntityType) {
+	extraEntityTypes.Store(t.EncodeEntity(), t)
 }
 
 func (reg EntityRegistry) Types() []EntityType {
