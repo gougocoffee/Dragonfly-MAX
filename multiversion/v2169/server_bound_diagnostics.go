@@ -19,58 +19,7 @@ TM-Dragonfly Project
 
 package v2169
 
-import (
-	"github.com/sandertv/gophertunnel/minecraft/protocol"
-	"github.com/sandertv/gophertunnel/minecraft/protocol/packet"
-)
+import "github.com/df-mc/dragonfly/multiversion/v2193"
 
-type EntityDiagnosticTimingInfo struct {
-	protocol.EntityDiagnosticTimingInfo
-}
-
-func (x *EntityDiagnosticTimingInfo) Marshal(r protocol.IO) {
-	r.String(&x.DisplayName)
-	r.String(&x.Entity)
-	r.Uint64(&x.DurationNanos)
-	r.Uint8(&x.PercentOfTotal)
-}
-
-type ServerBoundDiagnostics struct {
-	packet.ServerBoundDiagnostics
-}
-
-func (pk *ServerBoundDiagnostics) Marshal(io protocol.IO) {
-	io.Float32(&pk.AverageFramesPerSecond)
-	io.Float32(&pk.AverageServerSimTickTime)
-	io.Float32(&pk.AverageClientSimTickTime)
-	io.Float32(&pk.AverageBeginFrameTime)
-	io.Float32(&pk.AverageInputTime)
-	io.Float32(&pk.AverageRenderTime)
-	io.Float32(&pk.AverageEndFrameTime)
-	io.Float32(&pk.AverageRemainderTimePercent)
-	io.Float32(&pk.AverageUnaccountedTimePercent)
-	protocol.Slice(io, &pk.MemoryCategoryValues)
-	entities := make([]EntityDiagnosticTimingInfo, len(pk.EntityDiagnostics))
-	for i, e := range pk.EntityDiagnostics {
-		entities[i] = EntityDiagnosticTimingInfo{EntityDiagnosticTimingInfo: e}
-	}
-	protocol.Slice(io, &entities)
-	pk.EntityDiagnostics = make([]protocol.EntityDiagnosticTimingInfo, len(entities))
-	for i, e := range entities {
-		pk.EntityDiagnostics[i] = e.EntityDiagnosticTimingInfo
-	}
-	protocol.Slice(io, &pk.SystemDiagnostics)
-	cats, _ := pk.SystemCategories.Value()
-	protocol.Slice(io, &cats)
-	pk.SystemCategories = protocol.Option(cats)
-	protocol.Slice(io, &pk.WhiskerScopes)
-}
-
-func toLatestServerBoundDiagnostics(pk *ServerBoundDiagnostics) *packet.ServerBoundDiagnostics {
-	out := pk.ServerBoundDiagnostics
-	return &out
-}
-
-func fromLatestServerBoundDiagnostics(pk *packet.ServerBoundDiagnostics) *ServerBoundDiagnostics {
-	return &ServerBoundDiagnostics{ServerBoundDiagnostics: *pk}
-}
+type EntityDiagnosticTimingInfo = v2193.EntityDiagnosticTimingInfo
+type ServerBoundDiagnostics = v2193.ServerBoundDiagnostics

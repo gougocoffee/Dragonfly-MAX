@@ -128,3 +128,91 @@ func TestInventoryTransactionAgainstReal2169(t *testing.T) {
 		t.Errorf("client cooldown state: want 1, got %v", use.ClientCooldownState)
 	}
 }
+
+func TestPreviewMoveActorDeltaTicks(t *testing.T) {
+	source := &packet.MoveActorDelta{EntityRuntimeID: 1, Ticks: 300, OnGround: true}
+	previous := Protocol{}
+	old := new(bytes.Buffer)
+	previous.ConvertFromLatest(source, nil)[0].Marshal(previous.NewWriter(old, 0))
+	for _, p := range []Protocol{{Version: 2171}, {Version: 2177}, {Version: 2181}} {
+		out := p.ConvertFromLatest(source, nil)[0]
+		buf := new(bytes.Buffer)
+		out.Marshal(p.NewWriter(buf, 0))
+		if want := append(old.Bytes(), 0xac, 2); !bytes.Equal(buf.Bytes(), want) {
+			t.Fatalf("protocol %d move actor delta = %x, want %x", p.ID(), buf.Bytes(), want)
+		}
+		in := p.Packets(false)[packet.IDMoveActorDelta]().(*packet.MoveActorDelta)
+		in.Marshal(p.NewReader(buf, 0, true))
+		if buf.Len() != 0 || !in.OnGround || in.Ticks != 300 {
+			t.Fatalf("protocol %d move actor delta decoded as %#v with %d bytes left", p.ID(), in, buf.Len())
+		}
+	}
+}
+
+func TestPreviewDimensionHeightBounds(t *testing.T) {
+	p := Protocol{Version: 2181}
+	source := &packet.DimensionData{Definitions: []protocol.DimensionDefinition{{
+		Name: "demo", MinimumY: -64, HeightRange: 384, Generator: 1, DimensionType: 3, DefaultBiome: "plains",
+	}}}
+	buf := new(bytes.Buffer)
+	p.ConvertFromLatest(source, nil)[0].Marshal(p.NewWriter(buf, 0))
+	want := append([]byte{1, 4, 'd', 'e', 'm', 'o', 0x80, 5, 0x7f, 2, 6}, make([]byte, 16)...)
+	if !bytes.Equal(buf.Bytes(), want) {
+		t.Fatalf("dimension bounds = %x, want %x", buf.Bytes(), want)
+	}
+	in := p.Packets(false)[packet.IDDimensionData]()
+	in.Marshal(p.NewReader(buf, 0, true))
+	d := p.ConvertToLatest(in, nil)[0].(*packet.DimensionData).Definitions[0]
+	if buf.Len() != 0 || d.MinimumY != -64 || d.HeightRange != 384 {
+		t.Fatalf("dimension bounds decoded as %#v with %d bytes left", d, buf.Len())
+	}
+}
+
+func TestPreview2187CompactInventoryTransaction(t *testing.T) {
+	p := Protocol{Version: 2187}
+	source := &packet.InventoryTransaction{TransactionData: &protocol.NormalTransactionData{}}
+	buf := new(bytes.Buffer)
+	p.ConvertFromLatest(source, nil)[0].Marshal(p.NewWriter(buf, 0))
+	want := []byte{0, 0, 0, 0}
+	if !bytes.Equal(buf.Bytes(), want) {
+		t.Fatalf("inventory transaction = %x, want %x", buf.Bytes(), want)
+	}
+	in := p.Packets(true)[packet.IDInventoryTransaction]()
+	in.Marshal(p.NewReader(buf, 0, true))
+	decoded := p.ConvertToLatest(in, nil)[0].(*packet.InventoryTransaction)
+	if _, ok := decoded.TransactionData.(*protocol.NormalTransactionData); !ok || buf.Len() != 0 {
+		t.Fatalf("inventory transaction decoded as %#v with %d bytes left", decoded, buf.Len())
+	}
+}
+
+func TestPreview2187CompactPlayerInput(t *testing.T) {
+	p := Protocol{Version: 2187}
+	source := &packet.PlayerAuthInput{
+		InputMode: packet.InputModeMouse, InteractionModel: packet.InteractionModelCrosshair, Tick: 2,
+		InputData:           protocol.NewInputFlagsFromIDs(packet.InputFlagCount, []int32{packet.InputFlagPerformItemInteraction}),
+		ItemInteractionData: protocol.Option(protocol.UseItemTransactionData{ActionType: protocol.UseItemActionClickAir}),
+	}
+	buf := new(bytes.Buffer)
+	p.ConvertFromLatest(source, nil)[0].Marshal(p.NewWriter(buf, 0))
+	if buf.Len() != 136 {
+		t.Fatalf("player input length = %d, want 136", buf.Len())
+	}
+	in := p.Packets(true)[packet.IDPlayerAuthInput]()
+	in.Marshal(p.NewReader(buf, 0, true))
+	decoded := p.ConvertToLatest(in, nil)[0].(*packet.PlayerAuthInput)
+	use, present := decoded.ItemInteractionData.Value()
+	if buf.Len() != 0 || !present || use.ActionType != protocol.UseItemActionClickAir || decoded.Tick != source.Tick {
+		t.Fatalf("player input decoded as %#v with %d bytes left", decoded, buf.Len())
+	}
+}
+
+func TestPreview2171CameraPresets(t *testing.T) {
+	const wire = "06166d696e6563726166743a66697273745f706572736f6e000000000000000000000000000000000000000000146d696e6563726166743a66697865645f626f6f6d0000000000000000000000000100000000000000000100000080000000000000000000000000000000166d696e6563726166743a666f6c6c6f775f6f726269740000000000000000000000000100000000000000000100000080000000000000000001000020410000000000000e6d696e6563726166743a667265650001000000000100000000010000000001000000000100000000000000000000000000000000000000166d696e6563726166743a74686972645f706572736f6e0000000000000000000000000000000000000000001c6d696e6563726166743a74686972645f706572736f6e5f66726f6e74000000000000000000000000000000000000000000"
+	p := Protocol{Version: 2171}
+	in := p.Packets(false)[packet.IDCameraPresets]()
+	decode(t, wire, in)
+	presets := p.ConvertToLatest(in, nil)[0].(*packet.CameraPresets).Presets
+	if len(presets) != 6 || presets[0].Name != "minecraft:first_person" || presets[5].Name != "minecraft:third_person_front" {
+		t.Fatalf("camera presets decoded as %#v", presets)
+	}
+}
