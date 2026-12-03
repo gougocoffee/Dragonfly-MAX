@@ -8,7 +8,6 @@ import (
 	"io"
 	"math"
 	"math/big"
-	"math/bits"
 	"unsafe"
 
 	"github.com/go-gl/mathgl/mgl32"
@@ -549,23 +548,27 @@ func (r *Reader) AbilityValue(x *any) {
 }
 
 // Bitset reads a Bitset from the reader.
+// 客户端版本比服务端声明的 size 新时会多带标志位，这里只保留 size 之内的位，
+// 多出来的位直接丢弃（仍然按原始字节数读完），避免整包解码失败导致玩家卡住/被踢。
 func (r *Reader) Bitset(x *Bitset, size int) {
 	*x = NewBitset(size)
-	for i := 0; i < size; i += 7 {
+	for i := 0; i <= size+140; i += 7 {
 		b, err := r.r.ReadByte()
 		if err != nil {
 			r.panic(err)
-		} else if i+bits.Len8(b) > size {
-			r.panic(errBitsetOverflow)
 		}
-
-		bi := big.NewInt(int64(b & 0x7f))
-		x.int.Or(x.int, bi.Lsh(bi, uint(i)))
+		val := uint64(b & 0x7f)
+		if i < size {
+			if i+7 > size {
+				val &= (1 << uint(size-i)) - 1
+			}
+			bi := big.NewInt(int64(val))
+			x.int.Or(x.int, bi.Lsh(bi, uint(i)))
+		}
 		if b&0x80 == 0 {
 			return
 		}
 	}
-
 	r.panic(errBitsetOverflow)
 }
 
