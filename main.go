@@ -156,7 +156,17 @@ func startConsoleReader(log *slog.Logger, srv *server.Server, startedAt time.Tim
 
 func printStartupBanner() {
 	fmt.Println()
-	fmt.Printf("  %s%sDragonfly MAX%s  multiversion Bedrock server\n", cBold, cLime, cReset)
+	art := []string{
+		` ____  __  __    _    __  __`,
+		`|  _ \|  \/  |  / \   \ \/ /`,
+		`| | | | |\/| | / _ \   \  / `,
+		`| |_| | |  | |/ ___ \  /  \ `,
+		`|____/|_|  |_/_/   \_\/_/\_\ `,
+	}
+	for _, line := range art {
+		fmt.Printf("%s%s%s\n", cLime, line, cReset)
+	}
+	fmt.Printf("  %s%sDragonfly MAX%s  %smultiversion Bedrock server%s\n", cBold, cLime, cReset, cGray, cReset)
 	fmt.Printf("  %ssupported%s Bedrock %s   %sby TrueTemm%s\n", cLime, cReset, bedrockRange, cGray, cReset)
 	fmt.Println()
 }
