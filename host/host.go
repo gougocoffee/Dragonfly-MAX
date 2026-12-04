@@ -23,10 +23,12 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/df-mc/dragonfly/server"
 	"github.com/df-mc/dragonfly/server/block/cube"
 	"github.com/df-mc/dragonfly/server/cmd"
+	"github.com/df-mc/dragonfly/server/item"
 	"github.com/df-mc/dragonfly/server/player"
 	"github.com/df-mc/dragonfly/server/world"
 	"github.com/go-gl/mathgl/mgl64"
@@ -358,4 +360,169 @@ func (pluginsCommand) Run(src cmd.Source, o *cmd.Output, tx *world.Tx) {
 
 func registerCommands() {
 	cmd.Register(cmd.New("plugins", "列出已加载的插件", []string{"pl"}, pluginsCommand{}))
+}
+
+// BlockPlaceHandler 在玩家放置方块前调用。
+type BlockPlaceHandler interface {
+	OnBlockPlace(ctx *player.Context, pos cube.Pos, b world.Block)
+}
+
+// BlockBreakHandler 在玩家破坏方块前调用。
+type BlockBreakHandler interface {
+	OnBlockBreak(ctx *player.Context, pos cube.Pos, drops *[]item.Stack, xp *int)
+}
+
+// AttackHandler 在玩家攻击实体前调用。
+type AttackHandler interface {
+	OnAttack(ctx *player.Context, e world.Entity, force, height *float64, critical *bool)
+}
+
+// HurtHandler 在玩家受伤前调用。
+type HurtHandler interface {
+	OnHurt(ctx *player.Context, damage *float64, immune bool, attackImmunity *time.Duration, src world.DamageSource)
+}
+
+// DeathHandler 在玩家死亡时调用。
+type DeathHandler interface {
+	OnDeath(p *player.Player, src world.DamageSource, keepInv *bool)
+}
+
+// RespawnHandler 在玩家重生前调用。
+type RespawnHandler interface {
+	OnRespawn(p *player.Player, pos *mgl64.Vec3, w **world.World)
+}
+
+// ChatHandler 在玩家发言时调用。
+type ChatHandler interface {
+	OnChat(ctx *player.Context, message *string)
+}
+
+// ItemPickupHandler 在玩家捡起物品时调用。
+type ItemPickupHandler interface {
+	OnItemPickup(ctx *player.Context, i *item.Stack)
+}
+
+// ItemUseOnEntityHandler 在玩家对实体使用物品时调用。
+type ItemUseOnEntityHandler interface {
+	OnItemUseOnEntity(ctx *player.Context, e world.Entity)
+}
+
+func (dispatchHandler) HandleBlockPlace(ctx *player.Context, pos cube.Pos, b world.Block) {
+	for _, pl := range snapshot() {
+		if h, ok := pl.(BlockPlaceHandler); ok {
+			func() {
+				defer recoverPlugin(pl)
+				h.OnBlockPlace(ctx, pos, b)
+			}()
+			if ctx.Cancelled() {
+				return
+			}
+		}
+	}
+}
+
+func (dispatchHandler) HandleBlockBreak(ctx *player.Context, pos cube.Pos, drops *[]item.Stack, xp *int) {
+	for _, pl := range snapshot() {
+		if h, ok := pl.(BlockBreakHandler); ok {
+			func() {
+				defer recoverPlugin(pl)
+				h.OnBlockBreak(ctx, pos, drops, xp)
+			}()
+			if ctx.Cancelled() {
+				return
+			}
+		}
+	}
+}
+
+func (dispatchHandler) HandleAttackEntity(ctx *player.Context, e world.Entity, force, height *float64, critical *bool) {
+	for _, pl := range snapshot() {
+		if h, ok := pl.(AttackHandler); ok {
+			func() {
+				defer recoverPlugin(pl)
+				h.OnAttack(ctx, e, force, height, critical)
+			}()
+			if ctx.Cancelled() {
+				return
+			}
+		}
+	}
+}
+
+func (dispatchHandler) HandleHurt(ctx *player.Context, damage *float64, immune bool, attackImmunity *time.Duration, src world.DamageSource) {
+	for _, pl := range snapshot() {
+		if h, ok := pl.(HurtHandler); ok {
+			func() {
+				defer recoverPlugin(pl)
+				h.OnHurt(ctx, damage, immune, attackImmunity, src)
+			}()
+			if ctx.Cancelled() {
+				return
+			}
+		}
+	}
+}
+
+func (dispatchHandler) HandleDeath(p *player.Player, src world.DamageSource, keepInv *bool) {
+	for _, pl := range snapshot() {
+		if h, ok := pl.(DeathHandler); ok {
+			func() {
+				defer recoverPlugin(pl)
+				h.OnDeath(p, src, keepInv)
+			}()
+		}
+	}
+}
+
+func (dispatchHandler) HandleRespawn(p *player.Player, pos *mgl64.Vec3, w **world.World) {
+	for _, pl := range snapshot() {
+		if h, ok := pl.(RespawnHandler); ok {
+			func() {
+				defer recoverPlugin(pl)
+				h.OnRespawn(p, pos, w)
+			}()
+		}
+	}
+}
+
+func (dispatchHandler) HandleChat(ctx *player.Context, message *string) {
+	for _, pl := range snapshot() {
+		if h, ok := pl.(ChatHandler); ok {
+			func() {
+				defer recoverPlugin(pl)
+				h.OnChat(ctx, message)
+			}()
+			if ctx.Cancelled() {
+				return
+			}
+		}
+	}
+}
+
+func (dispatchHandler) HandleItemPickup(ctx *player.Context, i *item.Stack) {
+	for _, pl := range snapshot() {
+		if h, ok := pl.(ItemPickupHandler); ok {
+			func() {
+				defer recoverPlugin(pl)
+				h.OnItemPickup(ctx, i)
+			}()
+			if ctx.Cancelled() {
+				return
+			}
+		}
+	}
+}
+
+func (dispatchHandler) HandleItemUseOnEntity(ctx *player.Context, e world.Entity) {
+	for _, pl := range snapshot() {
+		if h, ok := pl.(ItemUseOnEntityHandler); ok {
+			func() {
+				defer recoverPlugin(pl)
+				h.OnItemUseOnEntity(ctx, e)
+			}()
+			if ctx.Cancelled() {
+				return
+			}
+		}
+	}
 }
