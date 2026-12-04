@@ -38,11 +38,11 @@ import (
 	"github.com/df-mc/dragonfly/server/cmd"
 	"github.com/df-mc/dragonfly/server/entity"
 	"github.com/df-mc/dragonfly/server/entity/effect"
-	"github.com/df-mc/dragonfly/server/permission"
 	"github.com/df-mc/dragonfly/server/event"
 	"github.com/df-mc/dragonfly/server/item"
 	"github.com/df-mc/dragonfly/server/item/enchantment"
 	"github.com/df-mc/dragonfly/server/item/inventory"
+	"github.com/df-mc/dragonfly/server/permission"
 	"github.com/df-mc/dragonfly/server/player/bossbar"
 	"github.com/df-mc/dragonfly/server/player/chat"
 	"github.com/df-mc/dragonfly/server/player/debug"
@@ -2124,6 +2124,16 @@ func (p *Player) ShowDimensionTransition() {
 		return
 	}
 	p.s.ShowDimensionTransition(p)
+}
+
+// EnterWorld 把玩家当前所在世界推给客户端：切换会话的区块加载器并发送玩家周围的区块。
+// 插件用 RemoveEntity + AddEntityAt 手动搬玩家时，必须在新世界的 tx 里调用它，
+// 否则客户端会继续按旧世界拉区块，玩家就落在一片虚空里一直往下掉。
+func (p *Player) EnterWorld(tx *world.Tx) {
+	if p == nil || p.s == nil || p.s == session.Nop {
+		return
+	}
+	p.s.EnterWorld(tx, p)
 }
 
 func (p *Player) TransferTo(w *world.World, pos mgl64.Vec3) {

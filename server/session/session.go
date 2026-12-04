@@ -509,6 +509,11 @@ func (s *Session) handleWorldSwitch(w *world.World, tx *world.Tx, c Controllable
 
 	dim, _ := world.DimensionID(w.Dimension())
 	same := w.Dimension() == s.chunkLoader.World().Dimension()
+	from := ""
+	if lw := s.chunkLoader.World(); lw != nil {
+		from = lw.Name()
+	}
+	s.conf.Log.Info("玩家切换世界", "from", from, "to", w.Name(), "same_dimension", same)
 	if !same {
 		s.changeDimension(int32(dim), false, c)
 	}
