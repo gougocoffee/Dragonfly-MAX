@@ -48,6 +48,8 @@ import (
 	"github.com/sandertv/gophertunnel/minecraft/resource"
 )
 
+const defaultServerName = "TM-Dragonfly Server"
+
 type Config struct {
 	Log *slog.Logger
 
@@ -119,6 +121,10 @@ func (conf Config) New() *Server {
 	if len(conf.Listeners) == 0 {
 		conf.Log.Warn("config: no listeners set, no connections will be accepted")
 	}
+	if conf.Name == "" {
+		conf.Name = defaultServerName
+	}
+	conf.SubName = srvSub()
 	conf.StatusProvider = statusProvider{name: conf.Name, subName: conf.SubName}
 	if conf.PlayerProvider == nil {
 		conf.PlayerProvider = player.NopProvider{}
@@ -197,8 +203,9 @@ func (conf Config) New() *Server {
 
 type UserConfig struct {
 	Network struct {
-		Address   string
-		NetherNet struct {
+		Address        string
+		EnablePreviews bool
+		NetherNet      struct {
 			Enabled     bool
 			Certificate string
 			PrivateKey  string
@@ -209,8 +216,6 @@ type UserConfig struct {
 	}
 	Server struct {
 		Name string
-
-		SubName string
 
 		AuthEnabled bool
 
@@ -267,7 +272,6 @@ func (uc UserConfig) Config(log *slog.Logger) (Config, error) {
 	conf := Config{
 		Log:                     log,
 		Name:                    uc.Server.Name,
-		SubName:                 uc.Server.SubName,
 		ResourcesRequired:       uc.Resources.Required,
 		AuthDisabled:            !uc.Server.AuthEnabled,
 		MuteEmoteChat:           uc.Server.MuteEmoteChat,
@@ -447,8 +451,7 @@ func DefaultConfig() UserConfig {
 	c.Network.Address = ":19132"
 	c.Network.NetherNet.Enabled = true
 	c.Network.NetherNet.SharedUDP = true
-	c.Server.Name = "A TM-Dragonfly server"
-	c.Server.SubName = "Powered by TM-Dragonfly"
+	c.Server.Name = defaultServerName
 	c.Server.AuthEnabled = true
 	c.World.SaveData = true
 	c.World.Folder = "worlds/world"

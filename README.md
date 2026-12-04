@@ -17,7 +17,7 @@
 ## What is this?
 
 A fork of [Dragonfly](https://github.com/df-mc/dragonfly) with **multiversion** support.
-Supported Bedrock releases and previews from **1.20.0 to 1.26.66** share one server and one port. The
+Supported Bedrock releases from **1.20.0 to 1.26.66** share one server and one port. The
 newest version runs natively; older ones are translated per client. Still the full Dragonfly API
 underneath — build your game on top of it as a Go library.
 
@@ -41,6 +41,12 @@ go run .
 
 A `config.toml` and `ops.yml` are written on first start. Type `stop` or press **ctrl+c** to shut
 down. Release build: `go build -o dragonfly-max .`
+
+Set `Name` under `[Server]` in `config.toml` to change the server name shown in the server list.
+The default is `TM-Dragonfly Server`.
+
+Set `EnablePreviews = true` under `[Network]` in `config.toml` to enable the supported Beta and
+Preview protocols. Preview support is off by default.
 
 ## Network ports
 

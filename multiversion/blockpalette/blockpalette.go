@@ -97,14 +97,21 @@ var palettes = map[uint32]*palette{
 
 func init() {
 	palettes[uint32(protocol.CurrentProtocol)] = &palette{}
+	palettes[785] = palettes[786]
+	statePalettes[785] = statePalettes[786]
 	palettes[860] = palettes[859]
 	statePalettes[860] = statePalettes[859]
+	palettes[897] = palettes[898]
+	statePalettes[897] = statePalettes[898]
+	palettes[998] = palettes[1001]
+	statePalettes[998] = statePalettes[1001]
+	statePalettes[2144] = statePalettes[2168]
 	statePalettes[2164] = statePalettes[2168]
 }
 
 func Supported(proto uint32) bool {
 	switch proto {
-	case 2164, 2168, 2169, 2171, 2177, 2181, 2187, 2192, 2193, 2207, 2208, 2211, 2216, 2223, 2235, 2238, 2239, 2250, 2259, 2269:
+	case 2144, 2164, 2168, 2169, 2171, 2177, 2181, 2187, 2192, 2193, 2207, 2208, 2211, 2216, 2223, 2235, 2238, 2239, 2250, 2259, 2269:
 		return true
 	}
 	_, ok := palettes[proto]

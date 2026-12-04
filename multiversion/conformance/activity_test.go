@@ -84,7 +84,7 @@ func TestHistoricalSoundActivity(t *testing.T) {
 					buf := new(bytes.Buffer)
 					out[0].Marshal(p.NewWriter(buf, 0))
 					want := old["sound_"+name]
-					if p.ID() >= 786 {
+					if p.ID() >= 785 {
 						want = modern["sound_"+name]
 					}
 					if p.ID() >= 975 {
@@ -104,7 +104,7 @@ func TestHistoricalSoundActivity(t *testing.T) {
 					}
 					got := back[0].(*packet.LevelSoundEvent)
 					wantUID := int64(0)
-					if p.ID() >= 786 {
+					if p.ID() >= 785 {
 						wantUID = source.EntityUniqueID
 					}
 					if got.SoundType != kind || got.ExtraData != -1 || got.Position != source.Position || got.EntityUniqueID != wantUID || !got.BabyMob || !got.DisableRelativeVolume {
@@ -146,7 +146,7 @@ func TestHistoricalSwingActivity(t *testing.T) {
 				if p.ID() == 859 || p.ID() == 860 {
 					want = append([]byte{2}, modern["animate_swing"][1:len(modern["animate_swing"])-1]...)
 				}
-				if p.ID() >= 898 {
+				if p.ID() >= 897 {
 					want = modern["animate_"+name]
 				}
 				if p.ID() >= 2207 {
@@ -162,14 +162,18 @@ func TestHistoricalSwingActivity(t *testing.T) {
 					t.Fatal("animation was not fully decoded")
 				}
 				got := back[0].(*packet.Animate)
-				if got.ActionType != 1 || got.EntityRuntimeID != 27 || source.Hand != 1 {
+				if got.ActionType != source.ActionType || got.EntityRuntimeID != source.EntityRuntimeID {
 					t.Fatal("animation identity or source changed")
 				}
-				if p.ID() >= 898 && got.SwingSource != source.SwingSource {
+				if p.ID() >= 897 && got.SwingSource != source.SwingSource {
 					t.Fatal("swing source lost")
 				}
-				if p.ID() < 2207 && got.Hand != 0 {
-					t.Fatal("legacy packet has a hand field")
+				var hand uint8
+				if p.ID() >= 2207 {
+					hand = source.Hand
+				}
+				if got.Hand != hand {
+					t.Fatalf("animation hand = %d, want %d", got.Hand, hand)
 				}
 			}
 		})
